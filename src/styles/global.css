@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+
+/* 다크모드: <html class="dark"> 토글 방식 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans:
+    'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', 'Segoe UI',
+    'Malgun Gothic', sans-serif;
+
+  /* 메뉴별 포인트 색 (UI 강조용, 차트 시리즈 색과는 별개) */
+  --color-brand-50: #eef6ff;
+  --color-brand-100: #d9eaff;
+  --color-brand-500: #257de0;
+  --color-brand-600: #1b64be;
+  --color-brand-700: #1757ac;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 py-1 text-sm text-zinc-700 transition
+      hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800;
+  }
+  .chip[aria-pressed='true'],
+  .chip[aria-current='page'] {
+    @apply border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900;
+  }
+  .tag {
+    @apply inline-block rounded-md bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400;
+  }
+  .section-title {
+    @apply text-lg font-semibold tracking-tight;
+  }
+  .muted {
+    @apply text-zinc-500 dark:text-zinc-400;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* typography 플러그인이 인용문에 붙이는 따옴표 제거 (콜아웃 용도로 쓰기 때문) */
+.prose :where(blockquote p:first-of-type)::before,
+.prose :where(blockquote p:last-of-type)::after {
+  content: none;
+}
+.prose :where(blockquote) {
+  font-style: normal;
+}
+
+/* Pagefind 기본 UI 를 사이트 톤에 맞춘다 */
+.pagefind-ui {
+  --pagefind-ui-scale: 0.9;
+  --pagefind-ui-primary: #1b64be;
+  --pagefind-ui-text: #18181b;
+  --pagefind-ui-background: #ffffff;
+  --pagefind-ui-border: #e4e4e7;
+  --pagefind-ui-tag: #f4f4f5;
+  --pagefind-ui-border-radius: 12px;
+  --pagefind-ui-font: var(--font-sans);
+}
+.dark .pagefind-ui {
+  --pagefind-ui-primary: #84b9f3;
+  --pagefind-ui-text: #f4f4f5;
+  --pagefind-ui-background: #18181b;
+  --pagefind-ui-border: #3f3f46;
+  --pagefind-ui-tag: #27272a;
+}

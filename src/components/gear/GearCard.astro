@@ -1,0 +1,56 @@
+---
+import type { GearEntry } from '../../lib/gear';
+import { calcGearCost } from '../../lib/gear';
+import { formatDate, formatWon } from '../../lib/format';
+import { GEAR_CATEGORY_LABEL, GEAR_STATUS_LABEL } from '../../lib/labels';
+import { url } from '../../lib/url';
+import Rating from '../ui/Rating.astro';
+import GradeBadge from './GradeBadge.astro';
+
+interface Props {
+  entry: GearEntry;
+}
+const { entry } = Astro.props;
+const { data } = entry;
+const cost = calcGearCost(data);
+---
+
+<article
+  class="card group relative flex flex-col gap-3 transition hover:border-zinc-300 dark:hover:border-zinc-700"
+  data-gear-card
+  data-category={data.category}
+  data-status={data.status}
+>
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <p class="text-xs font-medium muted">{GEAR_CATEGORY_LABEL[data.category]}</p>
+      <h3 class="mt-0.5 text-base font-semibold">
+        <a href={url(`/gear/${entry.id}/`)} class="after:absolute after:inset-0">{data.name}</a>
+      </h3>
+    </div>
+    <span
+      class:list={[
+        'shrink-0 rounded-md px-2 py-0.5 text-xs font-medium',
+        data.status === 'active'
+          ? 'bg-brand-50 text-brand-700 dark:bg-brand-700/20 dark:text-brand-100'
+          : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400',
+      ]}>{GEAR_STATUS_LABEL[data.status]}</span
+    >
+  </div>
+
+  {data.summary && <p class="text-sm muted">{data.summary}</p>}
+
+  <div class="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+    <div>
+      <p class="text-xs muted">일일 사용 비용</p>
+      <p class="text-xl font-bold whitespace-nowrap tabular">{formatWon(cost.dailyCost)}</p>
+    </div>
+    <div class="flex flex-col items-end gap-1 whitespace-nowrap">
+      <GradeBadge grade={cost.grade} />
+      <Rating value={data.rating} />
+    </div>
+  </div>
+  <p class="text-xs muted tabular">
+    {formatDate(data.boughtDate)} ~ {data.soldDate ? formatDate(data.soldDate) : '현재'} · {cost.daysUsed.toLocaleString('ko-KR')}일
+  </p>
+</article>

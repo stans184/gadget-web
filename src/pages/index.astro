@@ -1,0 +1,124 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import GearCard from '../components/gear/GearCard.astro';
+import RadarCard from '../components/radar/RadarCard.astro';
+import WikiCard from '../components/ui/WikiCard.astro';
+import SampleBadge from '../components/ui/SampleBadge.astro';
+import { garmin, games, recentActivitySummary, sortedRadarItems } from '../lib/data';
+import { formatDate, formatNumber, formatMinutes } from '../lib/format';
+import { GAME_PLATFORM_LABEL } from '../lib/labels';
+import { getAllGear } from '../lib/gear';
+import { getAllWiki } from '../lib/wiki';
+import { url } from '../lib/url';
+
+const activity = recentActivitySummary(7);
+const radarItems = sortedRadarItems().slice(0, 3);
+const gear = (await getAllGear()).slice(0, 3);
+const wiki = (await getAllWiki()).slice(0, 4);
+const sample = garmin.sample || games.sample;
+const updatedAt = [garmin.updatedAt, games.updatedAt].sort().at(-1)!;
+
+const stats = [
+  {
+    label: '평균 수면',
+    value: activity.avgSleepMinutes === null ? '—' : formatMinutes(activity.avgSleepMinutes),
+    sub: activity.avgSleepScore === null ? '' : `수면 점수 ${Math.round(activity.avgSleepScore)}`,
+  },
+  {
+    label: '하루 평균 걸음',
+    value: activity.avgSteps === null ? '—' : `${formatNumber(activity.avgSteps)}보`,
+    sub: '',
+  },
+  {
+    label: '러닝 거리',
+    value: `${formatNumber(activity.runningKm, 1)}km`,
+    sub: activity.lastRun ? `최근: ${activity.lastRun.name} ${formatNumber(activity.lastRun.distanceKm ?? 0, 1)}km` : '',
+  },
+  {
+    label: '게임 플레이',
+    value: formatMinutes(activity.playMinutes),
+    sub: activity.lastSession ? `최근: ${activity.lastSession.title} (${GAME_PLATFORM_LABEL[activity.lastSession.platform]})` : '',
+  },
+];
+
+const menus = [
+  { href: '/play-move/', title: 'Play & Move', desc: '가민 수면·운동 + 콘솔 플레이 타임 라이프로그 대시보드' },
+  { href: '/radar/', title: 'Gadget Radar', desc: 'eShop·PS Store 할인, 펌웨어, 스마트폰 뉴스 필터링 피드' },
+  { href: '/gear/', title: 'My Gear', desc: '기기 변천사와 일일 사용 비용(가성비 지수), 장기 후기' },
+  { href: '/wiki/', title: 'Tech Wiki', desc: '가민·스마트폰 자동화·PS5·닌텐도·네트워크 세팅 가이드' },
+];
+---
+
+<BaseLayout>
+  <section class="mb-10">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Play, Move, Gear & Automation</h1>
+    <p class="mt-3 max-w-2xl text-lg muted">
+      스마트폰·플레이스테이션·닌텐도·가민을 중심으로 라이프로그, 최신 소식, 장비 아카이브, 세팅 위키를 한곳에 모았습니다.
+    </p>
+    <ul class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        menus.map((m) => (
+          <li>
+            <a href={url(m.href)} class="card block h-full transition hover:border-zinc-300 dark:hover:border-zinc-700">
+              <p class="font-semibold">{m.title} →</p>
+              <p class="mt-1 text-sm muted">{m.desc}</p>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="mb-12">
+    <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 class="section-title">최근 {activity.days}일 활동</h2>
+        <p class="text-sm muted">~ {formatDate(activity.end)}</p>
+      </div>
+      <a href={url('/play-move/')} class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-100">대시보드 보기 →</a>
+    </div>
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {
+        stats.map((s) => (
+          <div class="card">
+            <p class="text-sm muted">{s.label}</p>
+            <p class="mt-1 text-2xl font-bold tracking-tight">{s.value}</p>
+            {s.sub && <p class="mt-1 truncate text-xs muted">{s.sub}</p>}
+          </div>
+        ))
+      }
+    </div>
+    <div class="mt-3"><SampleBadge sample={sample} updatedAt={updatedAt} /></div>
+  </section>
+
+  <section class="mb-12">
+    <div class="mb-3 flex items-end justify-between">
+      <h2 class="section-title">최신 레이더</h2>
+      <a href={url('/radar/')} class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-100">전체 피드 →</a>
+    </div>
+    <div class="grid gap-4 md:grid-cols-3">
+      {radarItems.map((item) => <RadarCard item={item} compact />)}
+    </div>
+  </section>
+
+  <div class="grid gap-12 lg:grid-cols-[2fr_1fr]">
+    <section>
+      <div class="mb-3 flex items-end justify-between">
+        <h2 class="section-title">최근 들인 기기</h2>
+        <a href={url('/gear/')} class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-100">My Gear →</a>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {gear.slice(0, 2).map((entry) => <GearCard entry={entry} />)}
+      </div>
+    </section>
+    <section>
+      <div class="mb-3 flex items-end justify-between">
+        <h2 class="section-title">최근 위키</h2>
+        <a href={url('/wiki/')} class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-100">Tech Wiki →</a>
+      </div>
+      <div class="grid gap-3">
+        {wiki.map((entry) => <WikiCard entry={entry} compact />)}
+      </div>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,34 @@
+---
+import type { WikiEntry } from '../../lib/wiki';
+import { formatDate } from '../../lib/format';
+import { WIKI_CATEGORY_LABEL, WIKI_DEVICE_LABEL } from '../../lib/labels';
+import { url } from '../../lib/url';
+
+interface Props {
+  entry: WikiEntry;
+  compact?: boolean;
+}
+const { entry, compact = false } = Astro.props;
+const { data } = entry;
+---
+
+<article
+  class="card relative flex flex-col gap-2 transition hover:border-zinc-300 dark:hover:border-zinc-700"
+  data-wiki-card
+  data-category={data.category}
+  data-device={data.device}
+>
+  <p class="flex items-center gap-2 text-xs font-medium muted">
+    <span>{WIKI_DEVICE_LABEL[data.device]}</span>
+    <span aria-hidden="true">·</span>
+    <span>{WIKI_CATEGORY_LABEL[data.category]}</span>
+  </p>
+  <h3 class="font-semibold">
+    <a href={url(`/wiki/${entry.id}/`)} class="after:absolute after:inset-0">{data.title}</a>
+  </h3>
+  {!compact && data.summary && <p class="text-sm muted">{data.summary}</p>}
+  <div class="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
+    {!compact && data.tags.slice(0, 4).map((t) => <span class="tag">#{t}</span>)}
+    <span class="ml-auto text-xs muted tabular">{formatDate(data.updatedDate)}</span>
+  </div>
+</article>

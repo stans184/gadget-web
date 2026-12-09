@@ -1,0 +1,35 @@
+{
+  "name": "gadget-hub",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gadget Hub — Play, Move, Gear & Automation",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && pagefind --site dist",
+    "preview": "astro preview",
+    "check": "astro check",
+    "sample-data": "node scripts/generate-sample-data.mjs"
+  },
+  "dependencies": {
+    "astro": "^7.4.14",
+    "echarts": "^6.1.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/typography": "^0.5.20",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.20.7",
+    "pagefind": "^1.6.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "^6.1.5"
+    }
+  }
+}

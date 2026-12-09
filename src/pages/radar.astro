@@ -1,0 +1,104 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import RadarCard from '../components/radar/RadarCard.astro';
+import SampleBadge from '../components/ui/SampleBadge.astro';
+import { radar, RADAR_DEVICES, RADAR_TYPES, sortedRadarItems } from '../lib/data';
+import { RADAR_DEVICE_LABEL, RADAR_TYPE_LABEL } from '../lib/labels';
+
+const items = sortedRadarItems();
+const count = (key: 'type' | 'device', v: string) => items.filter((i) => i[key] === v).length;
+const devices = RADAR_DEVICES.filter((d) => count('device', d) > 0);
+---
+
+<BaseLayout title="Gadget Radar" description="닌텐도 eShop·PS Store 할인, 가민·콘솔 펌웨어, 스마트폰 뉴스 필터링 피드">
+  <header class="mb-6">
+    <h1 class="text-3xl font-bold tracking-tight">Gadget Radar</h1>
+    <p class="mt-2 muted">eShop·PS Store 할인, 펌웨어 업데이트, 스마트폰 뉴스를 한 피드에서.</p>
+    <div class="mt-3"><SampleBadge sample={radar.sample} updatedAt={radar.updatedAt} /></div>
+  </header>
+
+  <div class="sticky top-14 z-30 -mx-4 mb-6 flex flex-col gap-3 border-b border-zinc-200 bg-zinc-50/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 dark:border-zinc-800 dark:bg-zinc-950/90">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap gap-1.5" data-filter-group="type" role="group" aria-label="유형">
+        <button type="button" class="chip" data-filter-value="all" aria-pressed="true">전체 <span class="tabular opacity-60">{items.length}</span></button>
+        {
+          RADAR_TYPES.map((t) => (
+            <button type="button" class="chip" data-filter-value={t} aria-pressed="false">
+              {RADAR_TYPE_LABEL[t]} <span class="tabular opacity-60">{count('type', t)}</span>
+            </button>
+          ))
+        }
+      </div>
+      <label class="relative ml-auto w-full sm:w-64">
+        <span class="sr-only">키워드로 걸러 보기</span>
+        <input
+          type="search"
+          data-keyword
+          placeholder="키워드 (예: 세일, 펌웨어)"
+          class="w-full rounded-full border border-zinc-200 bg-white px-4 py-1.5 text-sm placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-900"
+        />
+      </label>
+    </div>
+    <div class="flex flex-wrap gap-1.5" data-filter-group="device" role="group" aria-label="기기">
+      <button type="button" class="chip" data-filter-value="all" aria-pressed="true">모든 기기</button>
+      {
+        devices.map((d) => (
+          <button type="button" class="chip" data-filter-value={d} aria-pressed="false">
+            {RADAR_DEVICE_LABEL[d]}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {items.map((item) => <RadarCard item={item} />)}
+  </div>
+  <p class="mt-6 hidden text-center muted" data-empty>조건에 맞는 소식이 없습니다.</p>
+</BaseLayout>
+
+<script>
+  const state: Record<string, string> = { type: 'all', device: 'all', keyword: '' };
+  const cards = document.querySelectorAll<HTMLElement>('[data-radar-card]');
+  const empty = document.querySelector<HTMLElement>('[data-empty]');
+
+  function apply() {
+    let visible = 0;
+    cards.forEach((card) => {
+      const show =
+        (state.type === 'all' || card.dataset.type === state.type) &&
+        (state.device === 'all' || card.dataset.device === state.device) &&
+        (!state.keyword || (card.dataset.search ?? '').includes(state.keyword));
+      card.hidden = !show;
+      if (show) visible++;
+    });
+    empty?.classList.toggle('hidden', visible > 0);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-filter-group]').forEach((group) => {
+    const key = group.dataset.filterGroup!;
+    group.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-filter-value]');
+      if (!btn) return;
+      state[key] = btn.dataset.filterValue!;
+      group.querySelectorAll('[data-filter-value]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      apply();
+    });
+  });
+
+  document.querySelector<HTMLInputElement>('[data-keyword]')?.addEventListener('input', (e) => {
+    state.keyword = (e.target as HTMLInputElement).value.trim().toLowerCase();
+    apply();
+  });
+
+  // 마감된 할인은 흐리게 표시 (정적 사이트라 방문 시점 기준으로 판단)
+  const now = Date.now();
+  cards.forEach((card) => {
+    const ends = card.dataset.endsAt;
+    if (ends && Date.parse(ends) < now) {
+      card.classList.add('opacity-60');
+      const label = card.querySelector('[data-deal-deadline]');
+      if (label) label.textContent = '할인 종료';
+    }
+  });
+</script>

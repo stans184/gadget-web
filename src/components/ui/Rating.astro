@@ -1,0 +1,17 @@
+---
+interface Props {
+  value: number;
+  size?: 'sm' | 'md';
+}
+const { value, size = 'sm' } = Astro.props;
+const pct = Math.max(0, Math.min(100, (value / 5) * 100));
+---
+
+<span class:list={['inline-flex items-center gap-1.5 whitespace-nowrap', size === 'md' ? 'text-base' : 'text-sm']}>
+  <span class="relative inline-block leading-none tracking-tight" aria-hidden="true">
+    <span class="text-zinc-300 dark:text-zinc-700">★★★★★</span>
+    <span class="absolute inset-0 overflow-hidden text-amber-500" style={`width:${pct}%`}>★★★★★</span>
+  </span>
+  <span class="font-medium tabular">{value.toFixed(1)}</span>
+  <span class="sr-only">5점 만점에 {value}점</span>
+</span>

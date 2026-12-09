@@ -1,0 +1,121 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import GearCard from '../../components/gear/GearCard.astro';
+import GearTimeline from '../../components/gear/GearTimeline.astro';
+import { calcGearCost, getAllGear, VALUE_GRADES } from '../../lib/gear';
+import { formatWon } from '../../lib/format';
+import { GEAR_CATEGORY_LABEL, GEAR_STATUS_LABEL } from '../../lib/labels';
+
+const items = await getAllGear();
+const active = items.filter((g) => g.data.status === 'active');
+const totalNet = items.reduce((s, g) => s + calcGearCost(g.data).netCost, 0);
+const activeDaily = active.reduce((s, g) => s + calcGearCost(g.data).dailyCost, 0);
+const categories = (Object.keys(GEAR_CATEGORY_LABEL) as (keyof typeof GEAR_CATEGORY_LABEL)[]).filter((c) =>
+  items.some((g) => g.data.category === c),
+);
+const statuses = Object.keys(GEAR_STATUS_LABEL) as (keyof typeof GEAR_STATUS_LABEL)[];
+---
+
+<BaseLayout title="My Gear" description="거쳐 온 스마트폰·콘솔·워치 변천사와 일일 사용 비용(가성비 지수)">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight">My Gear</h1>
+    <p class="mt-2 muted">거쳐 온 기기들의 변천사와 구입가·방출가 기반 <strong class="text-zinc-900 dark:text-zinc-100">일일 사용 비용</strong>.</p>
+  </header>
+
+  <section aria-label="요약" class="mb-10 grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div class="card">
+      <p class="text-sm muted">사용 중인 기기</p>
+      <p class="mt-1 text-2xl font-bold">{active.length}대</p>
+    </div>
+    <div class="card">
+      <p class="text-sm muted">거쳐 간 기기</p>
+      <p class="mt-1 text-2xl font-bold">{items.length}대</p>
+    </div>
+    <div class="card">
+      <p class="text-sm muted">총 순지출 (구입가 − 방출가)</p>
+      <p class="mt-1 text-2xl font-bold">{formatWon(totalNet)}</p>
+    </div>
+    <div class="card">
+      <p class="text-sm muted">현재 장비 하루 유지비</p>
+      <p class="mt-1 text-2xl font-bold">{formatWon(activeDaily)}</p>
+    </div>
+  </section>
+
+  <section class="mb-10">
+    <h2 class="section-title mb-3">기기 변천사</h2>
+    <GearTimeline items={items} />
+  </section>
+
+  <section>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h2 class="section-title">전체 기기</h2>
+      <div class="flex flex-wrap gap-2" role="group" aria-label="필터">
+        <div class="flex flex-wrap gap-1.5" data-filter-group="category">
+          <button type="button" class="chip" data-filter-value="all" aria-pressed="true">전체</button>
+          {
+            categories.map((c) => (
+              <button type="button" class="chip" data-filter-value={c} aria-pressed="false">
+                {GEAR_CATEGORY_LABEL[c]}
+              </button>
+            ))
+          }
+        </div>
+        <div class="flex flex-wrap gap-1.5" data-filter-group="status">
+          <button type="button" class="chip" data-filter-value="all" aria-pressed="true">모든 상태</button>
+          {
+            statuses.map((s) => (
+              <button type="button" class="chip" data-filter-value={s} aria-pressed="false">
+                {GEAR_STATUS_LABEL[s]}
+              </button>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-gear-grid>
+      {items.map((entry) => <GearCard entry={entry} />)}
+    </div>
+    <p class="mt-6 hidden text-center muted" data-empty>조건에 맞는 기기가 없습니다.</p>
+
+    <details class="mt-8 text-sm muted">
+      <summary class="cursor-pointer">일일 사용 비용은 어떻게 계산하나요?</summary>
+      <div class="mt-2 space-y-1">
+        <p>일일 사용 비용 = (구입가 − 방출가) ÷ 사용 일수. 사용 중인 기기는 방출가 0원, 오늘까지의 일수로 계산하므로 오래 쓸수록 낮아집니다.</p>
+        <p>
+          가성비 등급: {VALUE_GRADES.map((g) => (Number.isFinite(g.max) ? `${g.grade} ≤ ${formatWon(g.max)}` : `${g.grade} 그 이상`)).join(' · ')}
+        </p>
+      </div>
+    </details>
+  </section>
+</BaseLayout>
+
+<script>
+  // 카테고리 × 상태 필터 (클라이언트 측)
+  const state: Record<string, string> = { category: 'all', status: 'all' };
+  const cards = document.querySelectorAll<HTMLElement>('[data-gear-card]');
+  const empty = document.querySelector<HTMLElement>('[data-empty]');
+
+  function apply() {
+    let visible = 0;
+    cards.forEach((card) => {
+      const show =
+        (state.category === 'all' || card.dataset.category === state.category) &&
+        (state.status === 'all' || card.dataset.status === state.status);
+      card.hidden = !show;
+      if (show) visible++;
+    });
+    empty?.classList.toggle('hidden', visible > 0);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-filter-group]').forEach((group) => {
+    const key = group.dataset.filterGroup!;
+    group.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-filter-value]');
+      if (!btn) return;
+      state[key] = btn.dataset.filterValue!;
+      group.querySelectorAll('[data-filter-value]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      apply();
+    });
+  });
+</script>

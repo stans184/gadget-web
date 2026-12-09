@@ -1,0 +1,90 @@
+---
+/**
+ * 기기 변천사 타임라인: 카테고리별 한 줄에 각 기기의 사용 기간을 막대로 그린다.
+ * 순수 HTML/CSS (위치 = 기간 비율) 로 그려서 JS 없이 동작한다.
+ */
+import type { GearEntry } from '../../lib/gear';
+import { calcGearCost } from '../../lib/gear';
+import { diffDays, formatDate, toIsoDate, todayKst } from '../../lib/format';
+import { GEAR_CATEGORY_LABEL } from '../../lib/labels';
+import { url } from '../../lib/url';
+
+interface Props {
+  items: GearEntry[];
+}
+const { items } = Astro.props;
+const today = todayKst();
+
+const starts = items.map((g) => toIsoDate(g.data.boughtDate)).sort();
+const first = starts[0] ?? today;
+// 시작 연도 1월 1일 ~ 오늘
+const rangeStart = `${first.slice(0, 4)}-01-01`;
+const totalDays = Math.max(1, diffDays(rangeStart, today));
+const years: number[] = [];
+for (let y = Number(rangeStart.slice(0, 4)); y <= Number(today.slice(0, 4)); y++) years.push(y);
+const pos = (iso: string) => (Math.max(0, diffDays(rangeStart, iso)) / totalDays) * 100;
+
+const rows = (Object.keys(GEAR_CATEGORY_LABEL) as (keyof typeof GEAR_CATEGORY_LABEL)[])
+  .map((category) => ({
+    category,
+    label: GEAR_CATEGORY_LABEL[category],
+    bars: items
+      .filter((g) => g.data.category === category)
+      .sort((a, b) => a.data.boughtDate.getTime() - b.data.boughtDate.getTime())
+      .map((g) => {
+        const cost = calcGearCost(g.data, today);
+        const left = pos(toIsoDate(g.data.boughtDate));
+        const right = pos(cost.endDate);
+        return { entry: g, left, width: Math.max(1.2, right - left), cost };
+      }),
+  }))
+  .filter((r) => r.bars.length > 0);
+---
+
+<div class="card overflow-x-auto">
+  <div class="min-w-[640px]">
+    <!-- 연도 눈금 -->
+    <div class="relative ml-28 h-6 text-xs muted tabular" aria-hidden="true">
+      {
+        years.map((y) => (
+          <span class="absolute top-0 -translate-x-1/2" style={`left:${pos(`${y}-01-01`)}%`}>
+            {y}
+          </span>
+        ))
+      }
+    </div>
+    <ul class="space-y-3">
+      {
+        rows.map((row) => (
+          <li class="flex items-center gap-3">
+            <span class="w-25 shrink-0 text-sm font-medium">{row.label}</span>
+            <div class="relative h-8 flex-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/60">
+              {years.map((y) => (
+                <span class="absolute top-0 bottom-0 w-px bg-zinc-200 dark:bg-zinc-700/60" style={`left:${pos(`${y}-01-01`)}%`} aria-hidden="true" />
+              ))}
+              {row.bars.map(({ entry, left, width, cost }) => (
+                <a
+                  href={url(`/gear/${entry.id}/`)}
+                  class:list={[
+                    'absolute top-1 bottom-1 flex items-center overflow-hidden rounded-md px-2 text-xs font-medium whitespace-nowrap ring-2 ring-white transition hover:z-10 hover:brightness-110 dark:ring-zinc-900',
+                    cost.ongoing && entry.data.status === 'active'
+                      ? 'bg-brand-500 text-white'
+                      : 'bg-zinc-400 text-white dark:bg-zinc-600',
+                  ]}
+                  style={`left:${left}%;width:${width}%`}
+                  title={`${entry.data.name} · ${formatDate(entry.data.boughtDate)} ~ ${entry.data.soldDate ? formatDate(entry.data.soldDate) : '현재'}`}
+                >
+                  {entry.data.name}
+                </a>
+              ))}
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="mt-4 flex gap-4 text-xs muted">
+      <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-brand-500"></span>사용 중</span>
+      <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-zinc-400 dark:bg-zinc-600"></span>방출·은퇴</span>
+    </p>
+  </div>
+</div>
