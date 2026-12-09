@@ -1,0 +1,272 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ChartCard from '../components/charts/ChartCard.astro';
+import SampleBadge from '../components/ui/SampleBadge.astro';
+import { games, garmin, latestDataDate, playtimeHoursOf } from '../lib/data';
+import { diffDays, formatDate } from '../lib/format';
+import { GAME_PLATFORM_LABEL, GAME_STATUS_LABEL } from '../lib/labels';
+import { buildSeries, describeCorrelation, kpiTiles, minutesLabel, type PlayMoveInput } from '../lib/playmove';
+
+const end = latestDataDate();
+const input: PlayMoveInput = {
+  end,
+  daily: garmin.daily.map(({ date, sleepMinutes, sleepScore, steps }) => ({ date, sleepMinutes, sleepScore, steps })),
+  activities: garmin.activities.map(({ date, type, durationMinutes, distanceKm }) => ({ date, type, durationMinutes, distanceKm })),
+  sessions: games.sessions.map(({ date, platform, minutes }) => ({ date, platform, minutes })),
+};
+
+const firstDate = [...input.daily.map((d) => d.date), ...input.sessions.map((s) => s.date)].sort()[0] ?? end;
+const span = diffDays(firstDate, end) + 1;
+const ranges = [30, 60, 90].filter((d, i) => i === 0 || d <= span);
+const DEFAULT_RANGE = ranges[0];
+const initial = buildSeries(input, DEFAULT_RANGE);
+const tiles = kpiTiles(initial);
+
+// '표로 보기' (최근 날짜가 위)
+const sleepByDate = new Map(garmin.daily.map((d) => [d.date, d]));
+const actByDate = new Map<string, number>();
+for (const a of garmin.activities) actByDate.set(a.date, (actByDate.get(a.date) ?? 0) + a.durationMinutes);
+const gameByDate = new Map<string, number>();
+for (const s of games.sessions) gameByDate.set(s.date, (gameByDate.get(s.date) ?? 0) + s.minutes);
+const tableDates = [...new Set([...sleepByDate.keys(), ...actByDate.keys(), ...gameByDate.keys()])].sort().reverse();
+
+const library = [...games.library].sort((a, b) => {
+  const order = { playing: 0, cleared: 1, backlog: 2, dropped: 3 } as const;
+  return order[a.status] - order[b.status] || (b.clearedDate ?? b.startedDate ?? '').localeCompare(a.clearedDate ?? a.startedDate ?? '');
+});
+
+// HTML 안 JSON 에서 </script> 탈출을 막는다
+const payload = JSON.stringify({ input, ranges }).replace(/</g, '\\u003c');
+const sample = garmin.sample || games.sample;
+const updatedAt = [garmin.updatedAt, games.updatedAt].sort().at(-1)!;
+---
+
+<BaseLayout title="Play & Move" description="가민 수면·운동 기록과 콘솔 플레이 타임을 함께 보는 라이프로그 대시보드" wide>
+  <header class="mb-6">
+    <h1 class="text-3xl font-bold tracking-tight">Play & Move</h1>
+    <p class="mt-2 muted">가민 수면·운동 기록과 PlayStation·Nintendo 플레이 시간을 한 화면에서.</p>
+    <div class="mt-3"><SampleBadge sample={sample} updatedAt={updatedAt} /></div>
+  </header>
+
+  <!-- 기간 필터: 모든 차트 위 한 줄 -->
+  <div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="기간" data-range-group>
+    {
+      ranges.map((d) => (
+        <button type="button" class="chip" data-range={d} aria-pressed={d === DEFAULT_RANGE ? 'true' : 'false'}>
+          최근 {d}일
+        </button>
+      ))
+    }
+    <span class="ml-auto text-sm muted tabular">~ {formatDate(end)} 기준</span>
+  </div>
+
+  <section aria-label="요약 지표" class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {
+      tiles.map((tile) => (
+        <div class="card" data-kpi={tile.key}>
+          <p class="text-sm muted">{tile.label}</p>
+          <p class="mt-1 text-2xl font-bold tracking-tight" data-kpi-value>
+            {tile.value}
+          </p>
+          <p class="mt-1 min-h-5 text-xs muted" data-kpi-sub>
+            {tile.sub}
+          </p>
+          <p class="min-h-5 text-xs muted" data-kpi-delta>
+            {tile.delta}
+          </p>
+        </div>
+      ))
+    }
+  </section>
+
+  <div class="grid gap-4 lg:grid-cols-2">
+    <ChartCard title="수면 시간" subtitle="가민이 기록한 날짜(일어난 날) 기준 · 막대에 올리면 수면 점수도 보여요" chart="sleep" class="lg:col-span-2" height={240} />
+    <ChartCard title="운동 시간" subtitle="종목별 하루 운동 시간" chart="activity" />
+    <ChartCard title="게임 플레이 시간" subtitle="플랫폼별 하루 플레이 시간" chart="game" />
+
+    <ChartCard
+      title="게임·운동과 그날 밤 수면 점수"
+      subtitle="점 하나 = 하루. 그날의 게임(또는 운동) 시간과, 그날 밤 잠의 수면 점수(다음 날 기록)를 짝지었어요."
+      chart="correlation"
+      class="lg:col-span-2"
+      height={300}
+    >
+      <div slot="before" class="mb-3 flex flex-wrap items-center gap-2">
+        <div class="flex gap-1.5" role="group" aria-label="비교할 기록" data-corr-group>
+          <button type="button" class="chip" data-corr="game" aria-pressed="true">게임 시간</button>
+          <button type="button" class="chip" data-corr="exercise" aria-pressed="false">운동 시간</button>
+        </div>
+        <p class="ml-auto flex flex-wrap items-baseline gap-x-1.5 text-sm">
+          <span class="muted">상관계수</span>
+          <strong class="tabular" data-corr-r>r = {initial.rGame === null ? '—' : initial.rGame.toFixed(2)}</strong>
+          <span class="muted" data-corr-desc>· {describeCorrelation(initial.rGame)}</span>
+          <span class="muted tabular" data-corr-n>(n = {initial.gamePairs.length})</span>
+        </p>
+      </div>
+      <p class="mt-2 text-xs muted">상관관계는 함께 움직이는 경향일 뿐, 원인과 결과를 뜻하지는 않습니다.</p>
+    </ChartCard>
+  </div>
+
+  <section class="mt-10">
+    <h2 class="section-title mb-3">게임 라이브러리</h2>
+    <div class="card overflow-x-auto p-0">
+      <table class="w-full min-w-[640px] text-sm whitespace-nowrap">
+        <thead class="border-b border-zinc-200 text-left text-xs muted dark:border-zinc-800">
+          <tr>
+            <th class="px-5 py-3 font-medium">타이틀</th>
+            <th class="px-3 py-3 font-medium">플랫폼</th>
+            <th class="px-3 py-3 font-medium">상태</th>
+            <th class="px-3 py-3 font-medium">시작</th>
+            <th class="px-3 py-3 font-medium">클리어</th>
+            <th class="px-3 py-3 text-right font-medium">플레이 시간</th>
+            <th class="px-5 py-3 text-right font-medium">달성률</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+          {
+            library.map((g) => (
+              <tr>
+                <td class="px-5 py-3 font-medium">{g.title}</td>
+                <td class="px-3 py-3">{GAME_PLATFORM_LABEL[g.platform]}</td>
+                <td class="px-3 py-3">
+                  <span class:list={['inline-flex items-center gap-1', g.status === 'cleared' && 'font-medium']}>
+                    {g.status === 'cleared' && <span aria-hidden="true">✓</span>}
+                    {GAME_STATUS_LABEL[g.status]}
+                  </span>
+                </td>
+                <td class="px-3 py-3 muted tabular">{g.startedDate ? formatDate(g.startedDate) : '—'}</td>
+                <td class="px-3 py-3 muted tabular">{g.clearedDate ? formatDate(g.clearedDate) : '—'}</td>
+                <td class="px-3 py-3 text-right tabular">{minutesLabel(playtimeHoursOf(g.title, g.platform, g.playtimeHours) * 60)}</td>
+                <td class="px-5 py-3">
+                  {g.progress === null ? (
+                    <span class="block text-right muted">—</span>
+                  ) : (
+                    <span class="flex items-center justify-end gap-2">
+                      <span class="h-1.5 w-16 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800" aria-hidden="true">
+                        <span class="block h-full rounded-full bg-brand-500" style={`width:${g.progress}%`} />
+                      </span>
+                      <span class="w-11 text-right whitespace-nowrap tabular">{g.progress}%</span>
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="mt-8">
+    <summary class="cursor-pointer text-sm font-medium">표로 보기 (차트 원본 데이터)</summary>
+    <div class="card mt-3 max-h-[480px] overflow-auto p-0">
+      <table class="w-full min-w-[560px] text-sm whitespace-nowrap">
+        <thead class="sticky top-0 border-b border-zinc-200 bg-white text-left text-xs muted dark:border-zinc-800 dark:bg-zinc-900">
+          <tr>
+            <th class="px-5 py-2 font-medium">날짜</th>
+            <th class="px-3 py-2 text-right font-medium">수면</th>
+            <th class="px-3 py-2 text-right font-medium">수면 점수</th>
+            <th class="px-3 py-2 text-right font-medium">걸음</th>
+            <th class="px-3 py-2 text-right font-medium">운동</th>
+            <th class="px-5 py-2 text-right font-medium">게임</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-100 tabular dark:divide-zinc-800">
+          {
+            tableDates.map((d) => {
+              const s = sleepByDate.get(d);
+              return (
+                <tr data-row-date={d}>
+                  <td class="px-5 py-2">{d}</td>
+                  <td class="px-3 py-2 text-right">{s ? minutesLabel(s.sleepMinutes) : '—'}</td>
+                  <td class="px-3 py-2 text-right">{s?.sleepScore ?? '—'}</td>
+                  <td class="px-3 py-2 text-right">{s ? s.steps.toLocaleString('ko-KR') : '—'}</td>
+                  <td class="px-3 py-2 text-right">{actByDate.has(d) ? minutesLabel(actByDate.get(d)!) : '—'}</td>
+                  <td class="px-5 py-2 text-right">{gameByDate.has(d) ? minutesLabel(gameByDate.get(d)!) : '—'}</td>
+                </tr>
+              );
+            })
+          }
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <script type="application/json" id="pm-data" set:html={payload} />
+</BaseLayout>
+
+<script>
+  import { buildSeries, describeCorrelation, kpiTiles, type PlayMoveInput } from '../lib/playmove';
+  import { activityOption, correlationOption, gameOption, sleepOption } from '../components/charts/options';
+  import { mountChart } from '../components/charts/theme';
+
+  const raw = document.getElementById('pm-data')?.textContent;
+  if (raw) {
+    const { input, ranges } = JSON.parse(raw) as { input: PlayMoveInput; ranges: number[] };
+    let days = ranges[0];
+    let corr: 'game' | 'exercise' = 'game';
+    let series = buildSeries(input, days);
+
+    const el = (id: string) => document.querySelector<HTMLElement>(`[data-chart="${id}"]`)!;
+    const sleep = mountChart(el('sleep'), (t) => sleepOption(series, t));
+    const activity = mountChart(el('activity'), (t) => activityOption(series, t));
+    const game = mountChart(el('game'), (t) => gameOption(series, t));
+    const correlation = mountChart(el('correlation'), (t) =>
+      correlationOption(series.gamePairs, '게임 시간', t),
+    );
+
+    function renderCorrelation() {
+      const points = corr === 'game' ? series.gamePairs : series.exercisePairs;
+      const r = corr === 'game' ? series.rGame : series.rExercise;
+      correlation.update((t) => correlationOption(points, corr === 'game' ? '게임 시간' : '운동 시간', t));
+      document.querySelector('[data-corr-r]')!.textContent = `r = ${r === null ? '—' : r.toFixed(2)}`;
+      document.querySelector('[data-corr-desc]')!.textContent = `· ${describeCorrelation(r)}`;
+      document.querySelector('[data-corr-n]')!.textContent = `(n = ${points.length})`;
+    }
+
+    function renderKpis() {
+      for (const tile of kpiTiles(series)) {
+        const card = document.querySelector(`[data-kpi="${tile.key}"]`);
+        if (!card) continue;
+        card.querySelector('[data-kpi-value]')!.textContent = tile.value;
+        card.querySelector('[data-kpi-sub]')!.textContent = tile.sub;
+        card.querySelector('[data-kpi-delta]')!.textContent = tile.delta;
+      }
+    }
+
+    function renderTable() {
+      const from = series.dates[0];
+      document.querySelectorAll<HTMLElement>('[data-row-date]').forEach((row) => {
+        row.hidden = (row.dataset.rowDate ?? '') < from;
+      });
+    }
+
+    function renderAll() {
+      series = buildSeries(input, days);
+      sleep.update((t) => sleepOption(series, t));
+      activity.update((t) => activityOption(series, t));
+      game.update((t) => gameOption(series, t));
+      renderCorrelation();
+      renderKpis();
+      renderTable();
+    }
+
+    document.querySelector('[data-range-group]')?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-range]');
+      if (!btn) return;
+      days = Number(btn.dataset.range);
+      document.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      renderAll();
+    });
+
+    document.querySelector('[data-corr-group]')?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-corr]');
+      if (!btn) return;
+      corr = btn.dataset.corr as 'game' | 'exercise';
+      document.querySelectorAll('[data-corr]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      renderCorrelation();
+    });
+
+    renderTable();
+  }
+</script>

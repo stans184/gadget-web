@@ -1,0 +1,80 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import WikiCard from '../../components/ui/WikiCard.astro';
+import { getAllWiki } from '../../lib/wiki';
+import { WIKI_CATEGORY_LABEL, WIKI_DEVICE_LABEL } from '../../lib/labels';
+
+const items = await getAllWiki();
+const categories = (Object.keys(WIKI_CATEGORY_LABEL) as (keyof typeof WIKI_CATEGORY_LABEL)[]).map((c) => ({
+  key: c,
+  label: WIKI_CATEGORY_LABEL[c],
+  count: items.filter((w) => w.data.category === c).length,
+}));
+const devices = (Object.keys(WIKI_DEVICE_LABEL) as (keyof typeof WIKI_DEVICE_LABEL)[]).filter((d) =>
+  items.some((w) => w.data.device === d),
+);
+---
+
+<BaseLayout title="Tech Wiki & Automation" description="가민 데이터 필드, 스마트폰 자동화, PS5·닌텐도 TV·네트워크 최적화 가이드">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight">Tech Wiki & Automation</h1>
+    <p class="mt-2 muted">기기 세팅, 자동화 레시피, 문제 해결 기록을 모아 둔 개인 위키.</p>
+  </header>
+
+  <div class="mb-6 flex flex-col gap-3">
+    <div class="flex flex-wrap gap-1.5" data-filter-group="category" role="group" aria-label="분류">
+      <button type="button" class="chip" data-filter-value="all" aria-pressed="true">전체 <span class="tabular opacity-60">{items.length}</span></button>
+      {
+        categories.map((c) => (
+          <button type="button" class="chip" data-filter-value={c.key} aria-pressed="false">
+            {c.label} <span class="tabular opacity-60">{c.count}</span>
+          </button>
+        ))
+      }
+    </div>
+    <div class="flex flex-wrap gap-1.5" data-filter-group="device" role="group" aria-label="기기">
+      <button type="button" class="chip" data-filter-value="all" aria-pressed="true">모든 기기</button>
+      {
+        devices.map((d) => (
+          <button type="button" class="chip" data-filter-value={d} aria-pressed="false">
+            {WIKI_DEVICE_LABEL[d]}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {items.map((entry) => <WikiCard entry={entry} />)}
+  </div>
+  <p class="mt-6 hidden text-center muted" data-empty>조건에 맞는 문서가 없습니다.</p>
+</BaseLayout>
+
+<script>
+  const state: Record<string, string> = { category: 'all', device: 'all' };
+  const cards = document.querySelectorAll<HTMLElement>('[data-wiki-card]');
+  const empty = document.querySelector<HTMLElement>('[data-empty]');
+
+  function apply() {
+    let visible = 0;
+    cards.forEach((card) => {
+      const show =
+        (state.category === 'all' || card.dataset.category === state.category) &&
+        (state.device === 'all' || card.dataset.device === state.device);
+      card.hidden = !show;
+      if (show) visible++;
+    });
+    empty?.classList.toggle('hidden', visible > 0);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-filter-group]').forEach((group) => {
+    const key = group.dataset.filterGroup!;
+    group.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-filter-value]');
+      if (!btn) return;
+      state[key] = btn.dataset.filterValue!;
+      group.querySelectorAll('[data-filter-value]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      apply();
+    });
+  });
+</script>

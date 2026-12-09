@@ -1,0 +1,129 @@
+{
+  "updatedAt": "2026-12-09T06:00:00+09:00",
+  "sample": true,
+  "items": [
+    {
+      "id": "sample-deal-eshop-1",
+      "type": "deal",
+      "device": "nintendo",
+      "source": "Nintendo eShop",
+      "title": "[샘플] eShop 연말 세일 — 인기 플랫포머 40% 할인",
+      "summary": "DB Repo 수집기가 연결되면 실제 eShop 할인 정보로 교체됩니다.",
+      "url": "https://example.com/radar/eshop-holiday-sale",
+      "publishedAt": "2026-12-09T00:10:00+09:00",
+      "deal": { "price": 38880, "originalPrice": 64800, "endsAt": "2026-12-25T23:59:00+09:00" }
+    },
+    {
+      "id": "sample-deal-psstore-1",
+      "type": "deal",
+      "device": "playstation",
+      "source": "PlayStation Store",
+      "title": "[샘플] PS Store 홀리데이 세일 — 오픈월드 액션 50% 할인",
+      "summary": "위시리스트 게임이 세일 대상에 포함되면 이 피드에 표시됩니다.",
+      "url": "https://example.com/radar/ps-store-holiday",
+      "publishedAt": "2026-12-08T18:00:00+09:00",
+      "deal": { "price": 39900, "originalPrice": 79800, "endsAt": "2026-12-31T23:59:00+09:00" }
+    },
+    {
+      "id": "sample-fw-garmin-1",
+      "type": "firmware",
+      "device": "garmin",
+      "source": "Garmin Support",
+      "title": "[샘플] Forerunner 시리즈 정식 펌웨어 업데이트",
+      "summary": "수면 코치 개선, 트레이닝 준비 상태 계산 수정 등.",
+      "url": "https://example.com/radar/garmin-forerunner-fw",
+      "publishedAt": "2026-12-08T10:30:00+09:00",
+      "version": "00.00"
+    },
+    {
+      "id": "sample-news-phone-1",
+      "type": "news",
+      "device": "smartphone",
+      "source": "Tech News",
+      "title": "[샘플] 차세대 플래그십 스마트폰 공개 일정 보도",
+      "summary": "키워드 필터(플래그십, 카메라, 배터리)에 걸린 스마트폰 뉴스 예시입니다.",
+      "url": "https://example.com/radar/flagship-phone-event",
+      "publishedAt": "2026-12-07T21:00:00+09:00"
+    },
+    {
+      "id": "sample-fw-ps5-1",
+      "type": "firmware",
+      "device": "playstation",
+      "source": "PlayStation Blog",
+      "title": "[샘플] PS5 시스템 소프트웨어 업데이트",
+      "summary": "시스템 안정성과 성능 개선 예시 항목입니다.",
+      "url": "https://example.com/radar/ps5-system-update",
+      "publishedAt": "2026-12-06T09:00:00+09:00",
+      "version": "00.00.00"
+    },
+    {
+      "id": "sample-news-nintendo-1",
+      "type": "news",
+      "device": "nintendo",
+      "source": "Nintendo News",
+      "title": "[샘플] 닌텐도 다이렉트 방송 예고",
+      "summary": "닌텐도 공식 RSS 에서 수집되는 뉴스 예시입니다.",
+      "url": "https://example.com/radar/nintendo-direct",
+      "publishedAt": "2026-12-05T23:00:00+09:00"
+    },
+    {
+      "id": "sample-deal-eshop-2",
+      "type": "deal",
+      "device": "nintendo",
+      "source": "Nintendo eShop",
+      "title": "[샘플] 파티 게임 묶음 할인",
+      "url": "https://example.com/radar/eshop-party-bundle",
+      "publishedAt": "2026-12-05T12:00:00+09:00",
+      "deal": { "price": 51800, "originalPrice": 74000, "endsAt": "2026-12-15T23:59:00+09:00" }
+    },
+    {
+      "id": "sample-fw-switch-1",
+      "type": "firmware",
+      "device": "nintendo",
+      "source": "Nintendo Support",
+      "title": "[샘플] Nintendo Switch 2 본체 업데이트",
+      "summary": "본체 시스템 버전 업데이트 예시 항목입니다.",
+      "url": "https://example.com/radar/switch2-system-update",
+      "publishedAt": "2026-12-04T11:00:00+09:00",
+      "version": "00.0.0"
+    },
+    {
+      "id": "sample-news-garmin-1",
+      "type": "news",
+      "device": "garmin",
+      "source": "Garmin Newsroom",
+      "title": "[샘플] 가민 신규 러닝워치 루머 정리",
+      "url": "https://example.com/radar/garmin-new-watch",
+      "publishedAt": "2026-12-03T15:20:00+09:00"
+    },
+    {
+      "id": "sample-deal-psstore-2",
+      "type": "deal",
+      "device": "playstation",
+      "source": "PlayStation Store",
+      "title": "[샘플] PS Plus 12개월 구독 할인",
+      "url": "https://example.com/radar/ps-plus-discount",
+      "publishedAt": "2026-12-02T10:00:00+09:00",
+      "deal": { "price": 59400, "originalPrice": 79000, "endsAt": "2026-12-12T23:59:00+09:00" }
+    },
+    {
+      "id": "sample-fw-phone-1",
+      "type": "firmware",
+      "device": "smartphone",
+      "source": "Phone Maker",
+      "title": "[샘플] 12월 보안 패치 배포 시작",
+      "url": "https://example.com/radar/phone-security-patch",
+      "publishedAt": "2026-12-01T09:00:00+09:00",
+      "version": "2026-12"
+    },
+    {
+      "id": "sample-news-ps-1",
+      "type": "news",
+      "device": "playstation",
+      "source": "PlayStation Blog",
+      "title": "[샘플] 이번 달 PS Plus 게임 카탈로그 공개",
+      "url": "https://example.com/radar/ps-plus-catalog",
+      "publishedAt": "2026-11-29T08:00:00+09:00"
+    }
+  ]
+}

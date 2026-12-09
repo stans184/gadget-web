@@ -1,0 +1,99 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import GradeBadge from '../../components/gear/GradeBadge.astro';
+import Rating from '../../components/ui/Rating.astro';
+import { calcGearCost, getAllGear, type GearEntry } from '../../lib/gear';
+import { formatDate, formatNumber, formatWon } from '../../lib/format';
+import { GEAR_CATEGORY_LABEL, GEAR_STATUS_LABEL } from '../../lib/labels';
+import { url } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const items = await getAllGear();
+  return items.map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+}
+
+interface Props {
+  entry: GearEntry;
+}
+const { entry } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+const cost = calcGearCost(data);
+
+const rows: [string, string][] = [
+  ['구입일', formatDate(data.boughtDate)],
+  [data.status === 'retired' ? '사용 종료일' : '방출일', data.soldDate ? formatDate(data.soldDate) : '—'],
+  ['구입가', formatWon(data.boughtPrice)],
+  ['방출가', data.soldPrice > 0 ? formatWon(data.soldPrice) : '—'],
+  ['순지출', formatWon(cost.netCost)],
+  ['사용 일수', `${formatNumber(cost.daysUsed)}일${cost.ongoing ? ' (계속 증가 중)' : ''}`],
+  ['월 환산 비용', formatWon(cost.monthlyCost)],
+];
+if (data.soldPrice > 0) rows.push(['잔존 가치율', `${Math.round(cost.retention * 100)}%`]);
+---
+
+<BaseLayout title={data.name} description={data.summary ?? `${data.name} 구매 이력과 장기 사용 후기`}>
+  <nav class="mb-6 text-sm">
+    <a href={url('/gear/')} class="muted hover:text-zinc-900 dark:hover:text-white">← My Gear</a>
+  </nav>
+
+  <article data-pagefind-body>
+    <header class="mb-8">
+      <p class="text-sm muted" data-pagefind-filter="메뉴:My Gear">
+        <span data-pagefind-filter="기기">{GEAR_CATEGORY_LABEL[data.category]}</span> · {GEAR_STATUS_LABEL[data.status]}
+      </p>
+      <h1 class="mt-1 text-3xl font-bold tracking-tight" data-pagefind-meta="title">{data.name}</h1>
+      {data.summary && <p class="mt-2 text-lg muted">{data.summary}</p>}
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <Rating value={data.rating} size="md" />
+        {data.tags.map((t) => <span class="tag">#{t}</span>)}
+      </div>
+    </header>
+
+    <div class="grid gap-8 lg:grid-cols-[1fr_320px]">
+      <div class="prose prose-zinc max-w-none dark:prose-invert prose-headings:tracking-tight">
+        <Content />
+      </div>
+
+      <aside class="space-y-4 lg:sticky lg:top-20 lg:self-start" data-pagefind-ignore>
+        <section class="card">
+          <h2 class="text-sm font-medium muted">일일 사용 비용</h2>
+          <p class="mt-1 text-4xl font-bold tracking-tight tabular">{formatWon(cost.dailyCost)}</p>
+          <div class="mt-2"><GradeBadge grade={cost.grade} showLabel /></div>
+          <dl class="mt-4 space-y-2 border-t border-zinc-100 pt-4 text-sm dark:border-zinc-800">
+            {
+              rows.map(([k, v]) => (
+                <div class="flex justify-between gap-3">
+                  <dt class="muted">{k}</dt>
+                  <dd class="font-medium tabular">{v}</dd>
+                </div>
+              ))
+            }
+          </dl>
+          {
+            cost.ongoing && (
+              <p class="mt-4 text-xs muted">사용 중인 기기는 방출가 0원, 빌드 시점({cost.endDate})까지로 계산합니다.</p>
+            )
+          }
+        </section>
+
+        {
+          data.specs && (
+            <section class="card">
+              <h2 class="mb-3 text-sm font-medium muted">주요 스펙</h2>
+              <dl class="space-y-2 text-sm">
+                {Object.entries(data.specs).map(([k, v]) => (
+                  <div class="grid grid-cols-[96px_1fr] gap-3">
+                    <dt class="muted">{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )
+        }
+      </aside>
+    </div>
+  </article>
+</BaseLayout>

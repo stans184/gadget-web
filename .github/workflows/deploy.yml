@@ -1,0 +1,82 @@
+name: Build & Deploy
+
+on:
+  push:
+    branches: [main]
+  # DB Repo(gadget-hub-data)가 데이터 갱신 후 보내는 신호
+  #   curl -X POST -H "Authorization: Bearer <PAT>" \
+  #     https://api.github.com/repos/<OWNER>/<WEB_REPO>/dispatches \
+  #     -d '{"event_type":"data-updated"}'
+  repository_dispatch:
+    types: [data-updated]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # 저장소 변수 DATA_REPO (예: my-name/gadget-hub-data) 가 있으면 최신 JSON 을 가져온다.
+      # 비공개 DB Repo 라면 읽기 권한이 있는 토큰을 시크릿 DATA_REPO_TOKEN 에 넣는다.
+      - name: Checkout DB repo
+        if: ${{ vars.DATA_REPO != '' }}
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ vars.DATA_REPO }}
+          token: ${{ secrets.DATA_REPO_TOKEN || github.token }}
+          path: .data-repo
+
+      - name: Sync JSON data
+        if: ${{ vars.DATA_REPO != '' }}
+        env:
+          DATA_DIR: ${{ vars.DATA_DIR || 'data' }}
+        run: |
+          for f in garmin games radar; do
+            src=".data-repo/${DATA_DIR}/${f}.json"
+            if [ -f "$src" ]; then
+              cp "$src" "src/data/${f}.json"
+              echo "synced ${f}.json"
+            else
+              echo "::warning::${src} 가 없어 샘플 데이터를 그대로 사용합니다."
+            fi
+          done
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build (Astro + Pagefind)
+        run: npm run build
+        env:
+          SITE_URL: ${{ steps.pages.outputs.origin }}
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

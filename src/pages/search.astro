@@ -1,0 +1,51 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/url';
+
+const bundlePath = url('/pagefind/');
+---
+
+<BaseLayout title="검색" description="My Gear 와 Tech Wiki 통합 검색">
+  <header class="mb-6">
+    <h1 class="text-3xl font-bold tracking-tight">검색</h1>
+    <p class="mt-2 muted">My Gear 후기와 Tech Wiki 문서를 한 번에 찾습니다.</p>
+  </header>
+
+  <link rel="stylesheet" href={`${bundlePath}pagefind-ui.css`} />
+  <div id="search" data-bundle-path={bundlePath}></div>
+  <p id="search-fallback" class="card mt-4 hidden text-sm muted">
+    검색 색인이 아직 없습니다. 검색은 <code>npm run build</code> 로 Pagefind 색인을 만든 뒤 <code>npm run preview</code> 또는 배포된 사이트에서
+    동작합니다.
+  </p>
+</BaseLayout>
+
+<script>
+  // Pagefind UI 는 빌드 후 dist/pagefind/ 에 생성되므로 런타임에 불러온다.
+  const root = document.getElementById('search')!;
+  const bundlePath = root.dataset.bundlePath!;
+  const fallback = document.getElementById('search-fallback')!;
+
+  const script = document.createElement('script');
+  script.src = `${bundlePath}pagefind-ui.js`;
+  script.onload = () => {
+    const PagefindUI = (window as unknown as { PagefindUI: new (opts: object) => unknown }).PagefindUI;
+    new PagefindUI({
+      element: '#search',
+      bundlePath,
+      showSubResults: true,
+      showImages: false,
+      resetStyles: false,
+      autofocus: true,
+    });
+    const q = new URLSearchParams(location.search).get('q');
+    if (q) {
+      const input = root.querySelector<HTMLInputElement>('input');
+      if (input) {
+        input.value = q;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+  };
+  script.onerror = () => fallback.classList.remove('hidden');
+  document.head.appendChild(script);
+</script>

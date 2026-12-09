@@ -1,0 +1,23 @@
+---
+interface Props {
+  title: string;
+  subtitle?: string;
+  /** 클라이언트 스크립트가 찾을 차트 id */
+  chart: string;
+  height?: number;
+  class?: string;
+}
+const { title, subtitle, chart, height = 260, class: className } = Astro.props;
+---
+
+<section class:list={['card', className]}>
+  <header class="mb-3">
+    <h3 class="font-semibold">{title}</h3>
+    {subtitle && <p class="mt-0.5 text-sm muted">{subtitle}</p>}
+  </header>
+  <slot name="before" />
+  <div data-chart={chart} style={`height:${height}px`} class="w-full" role="img" aria-label={`${title} 차트. 아래 '표로 보기'에서 같은 데이터를 표로 볼 수 있습니다.`}>
+    <noscript><p class="text-sm muted">차트를 보려면 JavaScript 를 켜 주세요.</p></noscript>
+  </div>
+  <slot />
+</section>

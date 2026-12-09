@@ -1,0 +1,24 @@
+---
+import type { ValueGrade } from '../../lib/gear';
+
+interface Props {
+  grade: ValueGrade;
+  showLabel?: boolean;
+}
+const { grade, showLabel = false } = Astro.props;
+// 등급 글자 + 라벨로 의미를 전달하고, 색은 보조 수단으로만 쓴다.
+const tone: Record<string, string> = {
+  S: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
+  A: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
+  B: 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200',
+  C: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+  D: 'bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200',
+};
+---
+
+<span
+  class:list={['inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold', tone[grade.grade]]}
+  title={`가성비 ${grade.grade} 등급 · ${grade.label}`}
+>
+  가성비 {grade.grade}{showLabel && <span class="font-normal">· {grade.label}</span>}
+</span>

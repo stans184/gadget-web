@@ -1,0 +1,89 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllWiki, type WikiEntry } from '../../lib/wiki';
+import { formatDate } from '../../lib/format';
+import { WIKI_CATEGORY_LABEL, WIKI_DEVICE_LABEL } from '../../lib/labels';
+import { url } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const items = await getAllWiki();
+  return items.map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+}
+
+interface Props {
+  entry: WikiEntry;
+}
+const { entry } = Astro.props;
+const { data } = entry;
+const { Content, headings } = await render(entry);
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+
+const related = (await getAllWiki())
+  .filter((w) => w.id !== entry.id && (w.data.device === data.device || w.data.tags.some((t) => data.tags.includes(t))))
+  .slice(0, 3);
+---
+
+<BaseLayout title={data.title} description={data.summary ?? data.title}>
+  <nav class="mb-6 text-sm">
+    <a href={url('/wiki/')} class="muted hover:text-zinc-900 dark:hover:text-white">← Tech Wiki</a>
+  </nav>
+
+  <div class="grid gap-10 lg:grid-cols-[1fr_240px]">
+    <article data-pagefind-body>
+      <header class="mb-8">
+        <p class="text-sm muted" data-pagefind-filter="메뉴:Tech Wiki">
+          <span data-pagefind-filter="기기">{WIKI_DEVICE_LABEL[data.device]}</span> ·
+          <span data-pagefind-filter="분류">{WIKI_CATEGORY_LABEL[data.category]}</span>
+        </p>
+        <h1 class="mt-1 text-3xl font-bold tracking-tight" data-pagefind-meta="title">{data.title}</h1>
+        {data.summary && <p class="mt-2 text-lg muted">{data.summary}</p>}
+        <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+          {data.tags.map((t) => <span class="tag">#{t}</span>)}
+          <span class="ml-auto muted tabular" data-pagefind-ignore>최종 수정 {formatDate(data.updatedDate)}</span>
+        </div>
+      </header>
+      <div class="prose prose-zinc max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-headings:tracking-tight prose-table:text-sm">
+        <Content />
+      </div>
+    </article>
+
+    <aside class="space-y-6 lg:sticky lg:top-20 lg:self-start" data-pagefind-ignore>
+      {
+        toc.length > 0 && (
+          <nav aria-label="목차" class="text-sm">
+            <p class="mb-2 font-medium">목차</p>
+            <ul class="space-y-1.5 border-l border-zinc-200 dark:border-zinc-800">
+              {toc.map((h) => (
+                <li>
+                  <a
+                    href={`#${h.slug}`}
+                    class:list={['-ml-px block border-l border-transparent muted hover:border-zinc-400 hover:text-zinc-900 dark:hover:text-white', h.depth === 3 ? 'pl-6' : 'pl-3']}
+                  >
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
+      {
+        related.length > 0 && (
+          <section class="text-sm">
+            <p class="mb-2 font-medium">관련 문서</p>
+            <ul class="space-y-2">
+              {related.map((r) => (
+                <li>
+                  <a href={url(`/wiki/${r.id}/`)} class="muted hover:text-zinc-900 dark:hover:text-white">
+                    {r.data.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      }
+    </aside>
+  </div>
+</BaseLayout>

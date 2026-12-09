@@ -1,0 +1,65 @@
+---
+import { isActivePath, url } from '../../lib/url';
+import ThemeToggle from './ThemeToggle.astro';
+
+const menus = [
+  { href: '/play-move/', label: 'Play & Move' },
+  { href: '/radar/', label: 'Gadget Radar' },
+  { href: '/gear/', label: 'My Gear' },
+  { href: '/wiki/', label: 'Tech Wiki' },
+];
+const path = Astro.url.pathname;
+---
+
+<header class="sticky top-0 z-40 border-b border-zinc-200 bg-white/85 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/85">
+  <div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
+    <a href={url('/')} class="flex shrink-0 items-center gap-2 font-bold tracking-tight">
+      <span class="grid size-7 place-items-center rounded-lg bg-zinc-900 text-xs text-white dark:bg-white dark:text-zinc-900" aria-hidden="true">GH</span>
+      <span>Gadget Hub</span>
+    </a>
+    <nav aria-label="주요 메뉴" class="hidden flex-1 md:block">
+      <ul class="flex items-center gap-1">
+        {
+          menus.map((m) => (
+            <li>
+              <a
+                href={url(m.href)}
+                aria-current={isActivePath(path, m.href) ? 'page' : undefined}
+                class="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 aria-[current=page]:bg-zinc-100 aria-[current=page]:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white dark:aria-[current=page]:bg-zinc-800 dark:aria-[current=page]:text-white"
+              >
+                {m.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <div class="ml-auto flex items-center gap-1">
+      <a
+        href={url('/search/')}
+        class="grid size-9 place-items-center rounded-lg text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        aria-label="검색"
+        title="검색"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-5" aria-hidden="true"
+          ><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg
+        >
+      </a>
+      <ThemeToggle />
+    </div>
+  </div>
+  <!-- 모바일: 가로 스크롤 메뉴 -->
+  <nav aria-label="주요 메뉴 (모바일)" class="border-t border-zinc-100 md:hidden dark:border-zinc-900">
+    <ul class="flex gap-1 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
+      {
+        menus.map((m) => (
+          <li class="shrink-0">
+            <a href={url(m.href)} aria-current={isActivePath(path, m.href) ? 'page' : undefined} class="chip">
+              {m.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</header>
