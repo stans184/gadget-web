@@ -4,7 +4,7 @@ import GearCard from '../components/gear/GearCard.astro';
 import RadarCard from '../components/radar/RadarCard.astro';
 import WikiCard from '../components/ui/WikiCard.astro';
 import SampleBadge from '../components/ui/SampleBadge.astro';
-import { garmin, games, recentActivitySummary, sortedRadarItems } from '../lib/data';
+import { playMoveMeta, recentActivitySummary, sortedRadarItems } from '../lib/data';
 import { formatDate, formatNumber, formatMinutes } from '../lib/format';
 import { GAME_PLATFORM_LABEL } from '../lib/labels';
 import { getAllGear } from '../lib/gear';
@@ -15,8 +15,7 @@ const activity = recentActivitySummary(7);
 const radarItems = sortedRadarItems().slice(0, 3);
 const gear = (await getAllGear()).slice(0, 3);
 const wiki = (await getAllWiki()).slice(0, 4);
-const sample = garmin.sample || games.sample;
-const updatedAt = [garmin.updatedAt, games.updatedAt].sort().at(-1)!;
+const { sample, sampleLabel, updatedAt } = playMoveMeta();
 
 const stats = [
   {
@@ -88,7 +87,7 @@ const menus = [
         ))
       }
     </div>
-    <div class="mt-3"><SampleBadge sample={sample} updatedAt={updatedAt} /></div>
+    <div class="mt-3"><SampleBadge sample={sample} label={sampleLabel} updatedAt={updatedAt} /></div>
   </section>
 
   <section class="mb-12">

@@ -12,7 +12,9 @@
     "build": "astro build && pagefind --site dist",
     "preview": "astro preview",
     "check": "astro check",
-    "sample-data": "node scripts/generate-sample-data.mjs"
+    "sample-data": "node scripts/generate-sample-data.mjs",
+    "sync:build": "bash scripts/sync-and-build.sh",
+    "serve:live": "node scripts/serve-dist.mjs"
   },
   "dependencies": {
     "astro": "^7.4.14",

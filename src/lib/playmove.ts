@@ -14,7 +14,7 @@ export const ACTIVITY_GROUPS: ActivityGroup[] = ['running', 'strength', 'cycling
 export interface PlayMoveInput {
   /** 데이터 상 마지막 날짜 'YYYY-MM-DD' */
   end: string;
-  daily: { date: string; sleepMinutes: number; sleepScore: number | null; steps: number }[];
+  daily: { date: string; sleepMinutes: number | null; sleepScore: number | null; steps: number | null }[];
   activities: { date: string; type: string; durationMinutes: number; distanceKm: number | null }[];
   sessions: { date: string; platform: Platform; minutes: number }[];
 }
@@ -111,9 +111,9 @@ function kpiFor(input: PlayMoveInput, dates: string[]): Kpi {
   const acts = input.activities.filter((a) => set.has(a.date));
   const sessions = input.sessions.filter((s) => set.has(s.date));
   return {
-    avgSleepMinutes: mean(daily.map((d) => d.sleepMinutes)),
+    avgSleepMinutes: mean(daily.map((d) => d.sleepMinutes).filter((v): v is number => v !== null)),
     avgSleepScore: mean(daily.map((d) => d.sleepScore).filter((v): v is number => v !== null)),
-    avgSteps: mean(daily.map((d) => d.steps)),
+    avgSteps: mean(daily.map((d) => d.steps).filter((v): v is number => v !== null)),
     activityMinutes: acts.reduce((s, a) => s + a.durationMinutes, 0),
     runningKm: acts.filter((a) => a.type === 'running').reduce((s, a) => s + (a.distanceKm ?? 0), 0),
     playMinutes: sessions.reduce((s, x) => s + x.minutes, 0),

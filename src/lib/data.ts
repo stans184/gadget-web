@@ -1,14 +1,39 @@
 /**
  * DB Repo(gadget-hub-data)에서 동기화되는 JSON 데이터의 스키마와 로더.
  *
- * - src/data/*.json 은 로컬 개발용 샘플이며, CI 에서는 DB Repo 의 최신 파일로 덮어쓴다.
+ * 로딩 우선순위 (빌드/개발 시 서버 전용):
+ *   1. 환경변수 GADGET_DATA_DIR/<file> (예: ../gadget-hub-data/data)
+ *   2. src/data/local/<file> (gitignored 로컬 실데이터)
+ *   3. src/data/<file> (저장소에 포함된 샘플 데이터)
+ *
+ * - 실제 개인 Garmin 데이터는 src/data/local/ 또는 비공개 DB Repo에만 두어
+ *   공개 웹 저장소에 실수로 커밋되지 않도록 격리한다.
  * - 스키마에 맞지 않는 JSON 이 들어오면 빌드가 실패하므로, 깨진 데이터가 배포되지 않는다.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { z } from 'astro/zod';
-import garminJson from '../data/garmin.json';
-import gamesJson from '../data/games.json';
-import radarJson from '../data/radar.json';
+import garminSample from '../data/garmin.json';
+import gamesSample from '../data/games.json';
+import radarSample from '../data/radar.json';
 import { diffDays } from './format';
+
+const LOCAL_DATA_ROOT = resolve(process.cwd(), 'src/data/local');
+
+function loadJson(file: string, fallback: unknown): unknown {
+  const candidates: string[] = [];
+  if (process.env.GADGET_DATA_DIR) {
+    candidates.push(resolve(process.cwd(), process.env.GADGET_DATA_DIR, file));
+  }
+  candidates.push(resolve(LOCAL_DATA_ROOT, file));
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return JSON.parse(readFileSync(candidate, 'utf-8'));
+    }
+  }
+  return fallback;
+}
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD 형식이어야 합니다.');
 const meta = {
@@ -26,19 +51,21 @@ const garminSchema = z.object({
   daily: z.array(
     z.object({
       date: isoDate,
-      /** 총 수면 시간(분) */
-      sleepMinutes: z.number().nonnegative(),
+      /** 총 수면 시간(분). 미착용/미동기화 날은 null */
+      sleepMinutes: z.number().nonnegative().nullable().default(null),
       /** 가민 수면 점수 0~100 */
       sleepScore: z.number().min(0).max(100).nullable().default(null),
       deepSleepMinutes: z.number().nonnegative().nullable().default(null),
       restingHr: z.number().nullable().default(null),
       hrv: z.number().nullable().default(null),
-      steps: z.number().int().nonnegative(),
+      steps: z.number().int().nonnegative().nullable().default(null),
       bodyBattery: z.number().nullable().default(null),
     }),
   ),
   activities: z.array(
     z.object({
+      /** 가민 활동 ID (증분 병합/중복 제거용, 선택) */
+      id: z.string().optional(),
       date: isoDate,
       type: z.enum(ACTIVITY_TYPES).catch('other'),
       name: z.string(),
@@ -88,7 +115,7 @@ const gamesSchema = z.object({
 
 // ── Radar ───────────────────────────────────────────────
 export const RADAR_TYPES = ['deal', 'firmware', 'news'] as const;
-export const RADAR_DEVICES = ['smartphone', 'playstation', 'nintendo', 'garmin', 'general'] as const;
+export const RADAR_DEVICES = ['smartphone', 'playstation', 'nintendo', 'garmin', 'network', 'general'] as const;
 
 const radarSchema = z.object({
   ...meta,
@@ -98,10 +125,11 @@ const radarSchema = z.object({
       type: z.enum(RADAR_TYPES),
       device: z.enum(RADAR_DEVICES).catch('general'),
       source: z.string(),
+      sourceId: z.string().optional(),
       title: z.string(),
       summary: z.string().optional(),
       url: z.url(),
-      publishedAt: z.string(),
+      publishedAt: z.string().nullable().default(null),
       /** type: deal */
       deal: z
         .object({
@@ -124,21 +152,50 @@ export type RadarItem = RadarData['items'][number];
 function parse<T extends z.ZodType>(schema: T, raw: unknown, file: string): z.infer<T> {
   const result = schema.safeParse(raw);
   if (!result.success) {
-    throw new Error(`[data] src/data/${file} 형식이 올바르지 않습니다.\n${z.prettifyError(result.error)}`);
+    throw new Error(`[data] ${file} 형식이 올바르지 않습니다.\n${z.prettifyError(result.error)}`);
   }
   return result.data;
 }
 
-export const garmin: GarminData = parse(garminSchema, garminJson, 'garmin.json');
-export const games: GamesData = parse(gamesSchema, gamesJson, 'games.json');
-export const radar: RadarData = parse(radarSchema, radarJson, 'radar.json');
+export const garmin: GarminData = parse(garminSchema, loadJson('garmin.json', garminSample), 'garmin.json');
+export const games: GamesData = parse(gamesSchema, loadJson('games.json', gamesSample), 'games.json');
+export const radar: RadarData = parse(radarSchema, loadJson('radar.json', radarSample), 'radar.json');
 
 // ── 집계 헬퍼 ───────────────────────────────────────────
 
-/** 데이터 상 가장 최근 날짜 (빌드 날짜가 아니라 수집 데이터 기준) */
+/**
+ * 데이터 상 가장 최근 날짜.
+ * 한쪽만 실데이터(sample: false)이고 다른 쪽이 샘플이면 실데이터의 날짜 범위를 기준으로 삼는다.
+ */
 export function latestDataDate(): string {
-  const dates = [...garmin.daily.map((d) => d.date), ...games.sessions.map((s) => s.date)].sort();
+  const garminDates = [...garmin.daily.map((d) => d.date), ...garmin.activities.map((a) => a.date)];
+  const gameDates = games.sessions.map((s) => s.date);
+  const useGarminOnly = !garmin.sample && games.sample && garminDates.length > 0;
+  const useGamesOnly = garmin.sample && !games.sample && gameDates.length > 0;
+  const dates = (useGarminOnly ? garminDates : useGamesOnly ? gameDates : [...garminDates, ...gameDates]).sort();
   return dates.at(-1) ?? new Date().toISOString().slice(0, 10);
+}
+
+/** Play & Move / 홈의 대표 동기화 시각 및 샘플 안내 문구 */
+export function playMoveMeta(): { sample: boolean; sampleLabel?: string; updatedAt: string } {
+  if (!garmin.sample && !games.sample) {
+    return { sample: false, updatedAt: [garmin.updatedAt, games.updatedAt].sort().at(-1)! };
+  }
+  if (!garmin.sample && games.sample) {
+    return {
+      sample: true,
+      sampleLabel: '가민 기록은 실제 동기화 · 게임 기록은 샘플 데이터',
+      updatedAt: garmin.updatedAt,
+    };
+  }
+  if (garmin.sample && !games.sample) {
+    return {
+      sample: true,
+      sampleLabel: '게임 기록은 실제 동기화 · 가민 기록은 샘플 데이터',
+      updatedAt: games.updatedAt,
+    };
+  }
+  return { sample: true, updatedAt: [garmin.updatedAt, games.updatedAt].sort().at(-1)! };
 }
 
 /** 기준일로부터 최근 n일 이내(기준일 포함) 여부 */
@@ -164,9 +221,9 @@ export function recentActivitySummary(days = 7) {
   return {
     end,
     days,
-    avgSleepMinutes: avg(daily.map((d) => d.sleepMinutes)),
+    avgSleepMinutes: avg(daily.map((d) => d.sleepMinutes).filter((v): v is number => v !== null)),
     avgSleepScore: avg(daily.map((d) => d.sleepScore).filter((v): v is number => v !== null)),
-    avgSteps: avg(daily.map((d) => d.steps)),
+    avgSteps: avg(daily.map((d) => d.steps).filter((v): v is number => v !== null)),
     activityMinutes: acts.reduce((s, a) => s + a.durationMinutes, 0),
     runningKm: acts.filter((a) => a.type === 'running').reduce((s, a) => s + (a.distanceKm ?? 0), 0),
     playMinutes: sessions.reduce((s, x) => s + x.minutes, 0),
@@ -175,9 +232,13 @@ export function recentActivitySummary(days = 7) {
   };
 }
 
-/** 최신순 레이더 항목 */
+/** 최신순 레이더 항목 (발행 시각이 없는 항목은 뒤로 배치) */
 export function sortedRadarItems(): RadarItem[] {
-  return [...radar.items].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  return [...radar.items].sort((a, b) => {
+    const tb = b.publishedAt ? Date.parse(b.publishedAt) : -Infinity;
+    const ta = a.publishedAt ? Date.parse(a.publishedAt) : -Infinity;
+    return tb - ta;
+  });
 }
 
 /** 할인율(%) */

@@ -42,7 +42,7 @@ const rate = item.deal ? discountRate(item.deal) : 0;
     <span class="muted">{RADAR_DEVICE_LABEL[item.device]}</span>
     <span class="muted" aria-hidden="true">·</span>
     <span class="muted">{item.source}</span>
-    <time class="ml-auto muted tabular" datetime={item.publishedAt}>{formatDateTime(item.publishedAt)}</time>
+    {item.publishedAt && <time class="ml-auto muted tabular" datetime={item.publishedAt}>{formatDateTime(item.publishedAt)}</time>}
   </div>
 
   <h3 class="font-semibold leading-snug">

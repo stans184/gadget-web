@@ -38,6 +38,7 @@ export const RADAR_DEVICE_LABEL = {
   playstation: '플레이스테이션',
   nintendo: '닌텐도',
   garmin: '가민',
+  network: '네트워크',
   general: '기타',
 } as const;
 

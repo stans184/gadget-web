@@ -4,8 +4,9 @@ import { formatDateTime } from '../../lib/format';
 interface Props {
   sample: boolean;
   updatedAt: string;
+  label?: string;
 }
-const { sample, updatedAt } = Astro.props;
+const { sample, updatedAt, label = '샘플 데이터 — DB Repo 연동 시 실제 기록으로 교체됩니다' } = Astro.props;
 ---
 
 <p class="flex flex-wrap items-center gap-2 text-sm muted">
@@ -16,7 +17,7 @@ const { sample, updatedAt } = Astro.props;
           <path d="M12 9v4M12 17h.01" />
           <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
         </svg>
-        샘플 데이터 — DB Repo 연동 시 실제 기록으로 교체됩니다
+        {label}
       </span>
     )
   }

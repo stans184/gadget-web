@@ -2,8 +2,8 @@
 
 스마트폰, 플레이스테이션, 닌텐도, 가민(Garmin)을 중심으로 라이프로그 시각화, 최신 소식 자동 수집, 장비 아카이브, 개인 세팅 위키를 한곳에 모은 정적 웹 허브입니다.
 
-- **Live Site:** `https://YOUR_USERNAME.github.io`
-- **Data Pipeline Repo:** [gadget-hub-data](https://github.com/YOUR_USERNAME/gadget-hub-data)
+- **Data Pipeline Repo:** [gadget-hub-data](https://github.com/stans184/gadget-hub-data) (개인 Garmin 데이터 포함 시 **Private** 권장)
+- **Mobile Webapp (PWA):** iPhone Safari / Galaxy Chrome·Samsung Internet **홈 화면 추가** 지원 (`manifest.webmanifest`, `apple-touch-icon.png`)
 
 ---
 
@@ -24,10 +24,10 @@
 
 ```mermaid
 flowchart LR
-    A[Garmin / RSS / Store Feeds] -->|GitHub Actions Cron| B[(DB Repo: gadget-hub-data)]
-    B -->|JSON Commit & repository_dispatch| C[Web Repo: YOUR_USERNAME.github.io]
-    D[My Gear / Tech Wiki Markdown] -->|Git Push| C
-    C -->|Astro Build| E[GitHub Pages]
+    A[Garmin / RSS Feeds] -->|GitHub Actions Cron| B[(Private DB Repo: gadget-hub-data)]
+    B -->|git pull + sync-and-build.sh| C[Mac / AWS Lightsail]
+    D[Public Web Repo: gadget-web] -->|git pull| C
+    C -->|127.0.0.1:4321 + tailscale serve| E[Tailnet HTTPS · iPhone / Galaxy PWA]
 ```
 
 ---
@@ -133,14 +133,15 @@ DB Repo는 아래 형식의 JSON을 `data/` 폴더(저장소 변수 `DATA_DIR` �
 ```jsonc
 {
   "updatedAt": "2026-12-09T06:00:00+09:00",
+  "sample": false,
   "daily": [
-    // 수면은 가민처럼 '일어난 날짜'에 기록
+    // 수면은 가민처럼 '일어난 날짜'에 기록 (미착용/미동기화 날은 null 허용)
     { "date": "2026-12-09", "sleepMinutes": 432, "sleepScore": 81, "deepSleepMinutes": 85,
       "restingHr": 47, "hrv": 63, "steps": 11234, "bodyBattery": 78 }
   ],
   "activities": [
     // type: running | cycling | strength | walking | swimming | hiking | other
-    { "date": "2026-12-08", "type": "running", "name": "이지 런", "durationMinutes": 46,
+    { "id": "12345678901", "date": "2026-12-08", "type": "running", "name": "이지 런", "durationMinutes": 46,
       "distanceKm": 8.2, "avgHr": 142, "calories": 560 }
   ]
 }
@@ -173,12 +174,12 @@ DB Repo는 아래 형식의 JSON을 `data/` 폴더(저장소 변수 `DATA_DIR` �
 {
   "updatedAt": "2026-12-09T06:00:00+09:00",
   "items": [
-    // type: deal | firmware | news, device: smartphone | playstation | nintendo | garmin | general
-    { "id": "eshop-123", "type": "deal", "device": "nintendo", "source": "Nintendo eShop",
+    // type: deal | firmware | news, device: smartphone | playstation | nintendo | garmin | network | general
+    { "id": "eshop-123", "type": "deal", "device": "nintendo", "source": "Nintendo eShop", "sourceId": "eshop",
       "title": "...", "summary": "...", "url": "https://...", "publishedAt": "2026-12-09T00:10:00+09:00",
       "deal": { "price": 38880, "originalPrice": 64800, "endsAt": "2026-12-25T23:59:00+09:00" } },
-    { "id": "fw-1", "type": "firmware", "device": "garmin", "source": "Garmin", "title": "...",
-      "url": "https://...", "publishedAt": "...", "version": "20.26" }
+    { "id": "fw-1", "type": "firmware", "device": "network", "source": "OpenWrt", "sourceId": "openwrt-releases",
+      "title": "v25.12.6", "url": "https://...", "publishedAt": "2026-10-19T09:43:09+00:00", "version": "25.12.6" }
   ]
 }
 ```
@@ -192,11 +193,14 @@ DB Repo는 아래 형식의 JSON을 `data/` 폴더(저장소 변수 `DATA_DIR` �
 # 1. 의존성 설치
 npm install
 
-# 2. 로컬 개발 서버 실행
+# 2. 로컬 개발 서버 실행 (샘플 데이터)
 npm run dev
 
+# 2-b. 로컬에서 옆 폴더의 gadget-hub-data 실데이터로 바로 미리보기 (공개 레포에 커밋되지 않음)
+GADGET_DATA_DIR=../gadget-hub-data/data npm run dev
+
 # 3. 프로덕션 빌드 테스트 (Astro 빌드 + Pagefind 색인)
-npm run build && npm run preview
+GADGET_DATA_DIR=../gadget-hub-data/data npm run build && npm run preview
 
 # 타입·스키마 검사
 npm run check
@@ -207,24 +211,68 @@ npm run sample-data
 
 > 검색(`/search`)은 Pagefind 색인이 빌드 시 만들어지므로 `npm run dev` 에서는 동작하지 않고, `build` 후 `preview` 에서 확인할 수 있습니다.
 
-### GitHub Pages 배포 설정
+### 개인 전용 서빙: Mac 또는 AWS Lightsail + Tailscale (권장)
 
-1. 저장소 **Settings → Pages → Source** 를 **GitHub Actions** 로 지정합니다.
-2. (DB Repo 연동 시) **Settings → Secrets and variables → Actions** 에서
-   - 변수 `DATA_REPO` = `YOUR_USERNAME/gadget-hub-data`
-   - 변수 `DATA_DIR` = JSON 이 들어 있는 폴더 (기본 `data`)
-   - DB Repo가 비공개라면 읽기 권한 토큰을 시크릿 `DATA_REPO_TOKEN` 에 등록
-3. DB Repo의 수집 워크플로 마지막 단계에서 웹 저장소로 dispatch 이벤트를 보냅니다.
+`gadget-hub-data`는 **Private 저장소**에서 GitHub Actions로 매일 자동 수집하고, 실제 웹 서빙은 **Mac 또는 AWS Lightsail**에서 `127.0.0.1:4321`로만 띄운 뒤 **`tailscale serve`**로 본인 Tailnet 기기(iPhone·Galaxy·Mac)에만 HTTPS로 노출합니다.
 
-```yaml
-- name: Notify web repo
-  run: |
-    curl -sS -X POST \
-      -H "Authorization: Bearer ${{ secrets.WEB_REPO_DISPATCH_TOKEN }}" \
-      -H "Accept: application/vnd.github+json" \
-      https://api.github.com/repos/YOUR_USERNAME/gadget-web/dispatches \
-      -d '{"event_type":"data-updated"}'
+- 외부 인터넷 포트(80/443)를 열 필요가 없습니다.
+- Tailscale MagicDNS가 자동 HTTPS 인증서(`https://<노드명>.<tailnet>.ts.net`)를 발급하므로 iOS/Android PWA(**홈 화면 추가**)가 네이티브로 동작합니다.
+- `gadget-web`의 GitHub Actions([deploy.yml](.github/workflows/deploy.yml))는 기본으로 **샘플 데이터 기반 CI 검증만 수행**하므로 실데이터가 공개 GitHub Pages로 유출되지 않습니다.
+
+#### 1. 빌드 & 로컬 전용 서버 실행 (Mac / Lightsail 공통)
+
+```bash
+cd gadget-web
+# 1) Private gadget-hub-data 를 pull 하고 변경이 있을 때만 dist-live/ 무중단 갱신
+SITE_URL=https://<노드명>.<tailnet>.ts.net npm run sync:build
+
+# 2) 로컬 루프백(127.0.0.1:4321)으로 정적 서빙
+npm run serve:live
+
+# 3) 별도 터미널에서 Tailscale HTTPS 프록시 활성화 (1회 실행, 백그라운드 유지)
+tailscale serve --bg http://127.0.0.1:4321
 ```
+
+#### 2. Mac에서 시작하기
+
+1. Tailscale 설치 (`brew install --cask tailscale` 또는 App Store) 후 로그인, Tailscale Admin Console → **DNS**에서 **MagicDNS**와 **HTTPS Certificates** 활성화
+2. 위 1~3번 명령 실행 후 iPhone/Galaxy에 Tailscale 앱 로그인
+3. 스마트폰 브라우저에서 `https://<mac-호스트명>.<tailnet>.ts.net` 접속 → **홈 화면에 추가**
+4. 자동 갱신은 `crontab -e` 또는 `launchd`에 30분 주기로 등록:
+   ```cron
+   */30 * * * * SITE_URL=https://<mac-호스트명>.<tailnet>.ts.net /Users/hyun/WP/gadget-web/scripts/sync-and-build.sh >> /tmp/gadget-hub-sync.log 2>&1
+   ```
+
+#### 3. AWS Lightsail (Ubuntu 24.04)로 이전할 때
+
+Lightsail 방화벽은 **SSH(또는 Tailscale SSH만 사용 시 전체 차단)** 외 80/443 포트를 모두 닫아둡니다.
+
+```bash
+# 1) Node 22+ & Tailscale 설치
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+
+# 2) 저장소 clone (gadget-hub-data 는 Deploy Key 또는 PAT 로 clone)
+mkdir -p ~/gadget-hub && cd ~/gadget-hub
+git clone https://github.com/stans184/gadget-web.git
+git clone https://github.com/stans184/gadget-hub-data.git
+cd gadget-web && npm ci
+
+# 3) 최초 빌드 + Tailscale Serve 등록
+SITE_URL=https://<lightsail-노드명>.<tailnet>.ts.net npm run sync:build
+sudo tailscale serve --bg http://127.0.0.1:4321
+```
+
+- 상시 실행: `systemd` 서비스로 `node /home/ubuntu/gadget-hub/gadget-web/scripts/serve-dist.mjs` 등록
+- 자동 동기화(`crontab -e`):
+  ```cron
+  # Garmin(07:30 KST) 및 Radar(매 6시간) 수집 이후 자동 pull & 무중단 리빌드
+  */30 * * * * SITE_URL=https://<lightsail-노드명>.<tailnet>.ts.net /home/ubuntu/gadget-hub/gadget-web/scripts/sync-and-build.sh --pull-web >> /home/ubuntu/gadget-hub/sync.log 2>&1
+  ```
+
+### (선택) GitHub Pages 공개 배포
+
+공개 사이트로 배포해야 할 경우에만 저장소 변수 `DEPLOY_TARGET=github-pages`를 설정하세요. 기본값에서는 공개 배포가 실행되지 않습니다.
 
 `SITE_URL` / `BASE_PATH` 는 `actions/configure-pages` 가 자동으로 넣어 주므로, `USERNAME.github.io` 저장소(루트)든 일반 저장소(`/gadget-web` 하위 경로)든 그대로 배포됩니다.
 

@@ -1,5 +1,8 @@
 # build output
 dist/
+dist-live/
+dist-live.*/
+.last-build-stamp
 .astro/
 
 # dependencies
@@ -12,8 +15,9 @@ npm-debug.log*
 .env
 .env.*
 
-# DB repo checkout used by CI
+# DB repo checkout used by CI & local private data overrides
 .data-repo/
+src/data/local/
 
 # OS
 .DS_Store

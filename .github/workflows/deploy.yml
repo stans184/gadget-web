@@ -1,14 +1,11 @@
-name: Build & Deploy
+name: CI & Optional Deploy
 
 on:
   push:
     branches: [main]
-  # DB Repo(gadget-hub-data)가 데이터 갱신 후 보내는 신호
-  #   curl -X POST -H "Authorization: Bearer <PAT>" \
-  #     https://api.github.com/repos/<OWNER>/<WEB_REPO>/dispatches \
-  #     -d '{"event_type":"data-updated"}'
+  # 공개 GitHub Pages 배포를 명시적으로 켠 경우(vars.DEPLOY_TARGET == 'github-pages')에만 사용
   repository_dispatch:
-    types: [data-updated]
+    types: [data-updated, garmin-updated, gadget-radar-updated]
   workflow_dispatch:
 
 permissions:
@@ -21,13 +18,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  # 기본 동작: Mac / Lightsail + Tailscale 개인 서빙 시 실데이터가 공개 GitHub Pages로
+  # 유출되지 않도록, GitHub Actions에서는 샘플 데이터 기준으로 타입·빌드 검증만 수행한다.
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      # 저장소 변수 DATA_REPO (예: my-name/gadget-hub-data) 가 있으면 최신 JSON 을 가져온다.
-      # 비공개 DB Repo 라면 읽기 권한이 있는 토큰을 시크릿 DATA_REPO_TOKEN 에 넣는다.
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+
+  # 선택 옵션: 공개 GitHub Pages 배포가 정말 필요할 때만 vars.DEPLOY_TARGET = 'github-pages' 로 활성화
+  deploy-github-pages:
+    needs: check
+    if: ${{ vars.DEPLOY_TARGET == 'github-pages' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
       - name: Checkout DB repo
         if: ${{ vars.DATA_REPO != '' }}
         uses: actions/checkout@v5
@@ -41,10 +60,11 @@ jobs:
         env:
           DATA_DIR: ${{ vars.DATA_DIR || 'data' }}
         run: |
+          mkdir -p src/data/local
           for f in garmin games radar; do
             src=".data-repo/${DATA_DIR}/${f}.json"
             if [ -f "$src" ]; then
-              cp "$src" "src/data/${f}.json"
+              cp "$src" "src/data/local/${f}.json"
               echo "synced ${f}.json"
             else
               echo "::warning::${src} 가 없어 샘플 데이터를 그대로 사용합니다."
@@ -64,6 +84,7 @@ jobs:
       - name: Build (Astro + Pagefind)
         run: npm run build
         env:
+          ASTRO_TELEMETRY_DISABLED: "1"
           SITE_URL: ${{ steps.pages.outputs.origin }}
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
 
@@ -71,12 +92,5 @@ jobs:
         with:
           path: dist
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

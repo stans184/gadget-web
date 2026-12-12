@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ChartCard from '../components/charts/ChartCard.astro';
 import SampleBadge from '../components/ui/SampleBadge.astro';
-import { games, garmin, latestDataDate, playtimeHoursOf } from '../lib/data';
+import { games, garmin, latestDataDate, playMoveMeta, playtimeHoursOf } from '../lib/data';
 import { diffDays, formatDate } from '../lib/format';
 import { GAME_PLATFORM_LABEL, GAME_STATUS_LABEL } from '../lib/labels';
 import { buildSeries, describeCorrelation, kpiTiles, minutesLabel, type PlayMoveInput } from '../lib/playmove';
@@ -15,7 +15,11 @@ const input: PlayMoveInput = {
   sessions: games.sessions.map(({ date, platform, minutes }) => ({ date, platform, minutes })),
 };
 
-const firstDate = [...input.daily.map((d) => d.date), ...input.sessions.map((s) => s.date)].sort()[0] ?? end;
+const anchorDates =
+  !garmin.sample && games.sample && input.daily.length > 0
+    ? input.daily.map((d) => d.date)
+    : [...input.daily.map((d) => d.date), ...input.sessions.map((s) => s.date)];
+const firstDate = anchorDates.sort()[0] ?? end;
 const span = diffDays(firstDate, end) + 1;
 const ranges = [30, 60, 90].filter((d, i) => i === 0 || d <= span);
 const DEFAULT_RANGE = ranges[0];
@@ -37,15 +41,14 @@ const library = [...games.library].sort((a, b) => {
 
 // HTML 안 JSON 에서 </script> 탈출을 막는다
 const payload = JSON.stringify({ input, ranges }).replace(/</g, '\\u003c');
-const sample = garmin.sample || games.sample;
-const updatedAt = [garmin.updatedAt, games.updatedAt].sort().at(-1)!;
+const { sample, sampleLabel, updatedAt } = playMoveMeta();
 ---
 
 <BaseLayout title="Play & Move" description="가민 수면·운동 기록과 콘솔 플레이 타임을 함께 보는 라이프로그 대시보드" wide>
   <header class="mb-6">
     <h1 class="text-3xl font-bold tracking-tight">Play & Move</h1>
     <p class="mt-2 muted">가민 수면·운동 기록과 PlayStation·Nintendo 플레이 시간을 한 화면에서.</p>
-    <div class="mt-3"><SampleBadge sample={sample} updatedAt={updatedAt} /></div>
+    <div class="mt-3"><SampleBadge sample={sample} label={sampleLabel} updatedAt={updatedAt} /></div>
   </header>
 
   <!-- 기간 필터: 모든 차트 위 한 줄 -->
@@ -178,9 +181,9 @@ const updatedAt = [garmin.updatedAt, games.updatedAt].sort().at(-1)!;
               return (
                 <tr data-row-date={d}>
                   <td class="px-5 py-2">{d}</td>
-                  <td class="px-3 py-2 text-right">{s ? minutesLabel(s.sleepMinutes) : '—'}</td>
+                  <td class="px-3 py-2 text-right">{s?.sleepMinutes != null ? minutesLabel(s.sleepMinutes) : '—'}</td>
                   <td class="px-3 py-2 text-right">{s?.sleepScore ?? '—'}</td>
-                  <td class="px-3 py-2 text-right">{s ? s.steps.toLocaleString('ko-KR') : '—'}</td>
+                  <td class="px-3 py-2 text-right">{s?.steps != null ? s.steps.toLocaleString('ko-KR') : '—'}</td>
                   <td class="px-3 py-2 text-right">{actByDate.has(d) ? minutesLabel(actByDate.get(d)!) : '—'}</td>
                   <td class="px-5 py-2 text-right">{gameByDate.has(d) ? minutesLabel(gameByDate.get(d)!) : '—'}</td>
                 </tr>
